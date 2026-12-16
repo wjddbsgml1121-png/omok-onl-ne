@@ -218,6 +218,10 @@ net.on('resign_failed', (msg) => {
   if (msg.code === 'not_playing') toast('지금은 기권할 수 없어요', 1800);
 });
 
+net.on('chat_rejected', (msg) => {
+  if (msg.code === 'profanity') toast('욕설·비속어는 보낼 수 없어요', 2200);
+});
+
 net.on('error', (msg) => {
   if (msg.code === 'rate_limit') toast('너무 빠르게 눌렀어요 · 잠깐만요', 2000);
 });

@@ -499,6 +499,15 @@
     }
 
     /* ── 채팅 ───────────────────────────────────────────────────────── */
+    var PROFANITY_RE = /(시발|씨발|씨팔|시팔|ㅅㅂ|ㅆㅂ|병신|ㅂㅅ|지랄|ㅈㄹ|개새끼|개새|개색|느금마|ㄴㄱㅁ|미친놈|미친년|썅|존나|ㅈㄴ|존맛제외안됨|좆|뻐큐|꺼져|죽어버려|닥쳐|fuck|shit|bitch|asshole|bastard)/i;
+
+    function hasProfanity(text) {
+      if (!text) return false;
+      if (PROFANITY_RE.test(text)) return true;
+      var compact = text.replace(/[\s`~!@#$%^&*()\-_=+\[\]{}\\|;:'",.<>/?0-9]/g, '');
+      return PROFANITY_RE.test(compact);
+    }
+
     function sanitizeChat(text) {
       if (typeof text !== 'string') return null;
       var clean = text
@@ -518,6 +527,7 @@
       if (!color && !watching) return { ok: false, code: 'not_in_room' };
       var clean = sanitizeChat(text);
       if (clean === null) return { ok: false, code: 'empty' };
+      if (hasProfanity(clean)) return { ok: false, code: 'profanity' };
 
       room.chatSeq += 1;
       var message = {
