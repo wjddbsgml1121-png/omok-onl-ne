@@ -1,0 +1,24 @@
+# 의존성
+node_modules/
+
+# 환경 변수 · 비밀값
+.env
+.env.*
+!.env.example
+
+# 로그 · 임시 파일
+*.log
+npm-debug.log*
+mock.log
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+
+# 편집기
+.vscode/
+.idea/
+
+# 배포 산출물 (필요할 때만 커밋)
+dist/
+build/

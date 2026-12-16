@@ -1,0 +1,20 @@
+# 오목당 (Omok Online) — Render 배포 설정
+# Render 대시보드에서 New → Blueprint 로 이 저장소를 연결하면 아래 설정이 그대로 적용됩니다.
+services:
+  - type: web
+    name: omok-online
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "20.11.1"
+      - key: ROOM_COUNT
+        value: "3"
+      - key: GRACE_MS
+        value: "20000"

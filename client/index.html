@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b3532">
+<meta name="description" content="오목당 — 15×15, 자유룰, 2인 온라인 오목. 친구와 링크로 바로 한 판.">
+<title>오목당 · Omok Online</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b3532'/%3E%3Ccircle cx='24' cy='32' r='10' fill='%23142026'/%3E%3Ccircle cx='41' cy='32' r='10' fill='%23f4efe4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles/base.css">
+<link rel="stylesheet" href="styles/lobby.css">
+<link rel="stylesheet" href="styles/game.css">
+<script src="config.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+<!-- ── 로비 ─────────────────────────────────────────────────────────── -->
+<section id="screen-lobby" class="screen">
+  <div class="lobby-inner">
+    <header class="lobby-head">
+      <span class="rule" aria-hidden="true"></span>
+      <span class="stone stone--black" aria-hidden="true"></span>
+      <h1 class="title">오목당</h1>
+      <span class="stone stone--white" aria-hidden="true"></span>
+      <span class="rule" aria-hidden="true"></span>
+    </header>
+    <p class="subtitle">친구와 함께할 대국방을 선택하세요</p>
+
+    <div class="rooms" id="rooms"></div>
+
+    <p class="footnote"><span>15 × 15</span><span>자유룰</span><span>2인 대전</span></p>
+
+    <div class="lobby-foot">
+      <button class="conn" id="conn-lobby" type="button">서버 연결 중…</button>
+    </div>
+  </div>
+</section>
+
+<!-- ── 대국 ─────────────────────────────────────────────────────────── -->
+<section id="screen-game" class="screen" hidden>
+  <div class="game-top">
+    <button class="ghost-btn" id="btn-leave" type="button">로비</button>
+    <span class="room-name" id="game-room">대국방 01</span>
+    <button class="conn conn--mini" id="conn-game" type="button">서버 연결 중…</button>
+  </div>
+
+  <div class="players">
+    <span class="pchip" id="chip-black"><i class="mini-stone mini-stone--black"></i><b>흑</b><em></em></span>
+    <span class="turn" id="turn-text">상대를 기다리는 중</span>
+    <span class="pchip" id="chip-white"><i class="mini-stone mini-stone--white"></i><b>백</b><em></em></span>
+  </div>
+
+  <div class="board-host" id="board-host">
+    <div class="board-hint" id="board-hint" hidden></div>
+  </div>
+
+  <div class="game-bottom">
+    <button class="pill" id="btn-view" type="button">위에서 보기</button>
+    <button class="pill" id="btn-invite" type="button">초대 링크</button>
+    <button class="pill pill--icon" id="btn-sound" type="button" aria-label="소리 켜기/끄기">🔊</button>
+    <button class="pill pill--gold" id="btn-rematch" type="button" hidden>새 대국</button>
+  </div>
+
+  <div class="sheet" id="sheet" hidden>
+    <p class="sheet-title" id="sheet-title"></p>
+    <p class="sheet-sub" id="sheet-sub"></p>
+    <div class="sheet-actions">
+      <button class="pill pill--gold" id="sheet-primary" type="button">새 대국</button>
+      <button class="pill" id="sheet-secondary" type="button">로비로</button>
+    </div>
+  </div>
+</section>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<noscript><div class="noscript">오목당을 하려면 브라우저에서 자바스크립트를 켜 주세요.</div></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+<!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>오목당</title>
+<style>
+body{background:radial-gradient(ellipse at top,#19584e,#072925);min-height:100vh;margin:0;color:ivory;text-align:center;font:16px system-ui}main{padding:5vh 3vw}h1{font: bold 44px serif;letter-spacing:.2em}p{color:#f6cd86}button{cursor:pointer;color:#143d35;background:#ffdd98;border:none;border-radius:12px;padding:13px 22px;margin:5px;font:bold 16px system-ui}button:hover{filter:brightness(1.1)}.room{background:#216459;color:white;width:min(86vw,310px);box-shadow:0 10px 25px #001c1c66;padding:22px}.room span{display:block;background:#ffe1a5;color:#412918;padding:11px;border-radius:9px}canvas{display:block;width:min(90vw,65vh);margin:20px auto;border-radius:8px;box-shadow:0 6px #663d20,0 12px 20px #001c1c66;cursor:pointer}.room canvas{width:100%}small{display:block;margin:24px;color:#bfdbce}
+</style><main></main><script>
+const root=document.querySelector('main'),key='omok-v1'
+let rooms=[[],[],[]],slot,notice=''
+try{rooms=JSON.parse(localStorage.getItem(key))||rooms}catch{}
+function save(){try{localStorage.setItem(key,JSON.stringify(rooms))}catch{notice='저장 공간을 사용할 수 없어 창을 닫으면 기록이 사라집니다.'}}
+function winner(a){
+ let p=a.at(-1),c=(a.length-1)%2
+ for(let [u,v] of [[1,0],[0,1],[1,1],[1,-1]]){
+ let count=1
+ for(let d of [-1,1]){
+ let x=p%15+d*u,y=Math.floor(p/15)+d*v
+ while(x>=0&&x<15&&y>=0&&y<15&&a.indexOf(y*15+x)%2===c){count++;x+=d*u;y+=d*v}
+ }
+ if(count>=5)return c?'백 승리':'흑 승리'
+ }
+ return a.length===225?'무승부':''
+}
+function draw(el,a){
+ el.width=el.height=960
+ let g=el.getContext('2d'),bg=g.createLinearGradient(0,0,960,960)
+ bg.addColorStop(0,'#ffe2a0');bg.addColorStop(1,'#d69750');g.fillStyle=bg;g.fillRect(0,0,960,960)
+ g.fillStyle='#462614'
+ for(let i=60;i<=900;i+=60){g.fillRect(i-1,59,2,842);g.fillRect(59,i-1,842,2)}
+ function dot(x,y,r,f){g.fillStyle=f;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+ for(let p of [48,56,112,168,176])dot(60+p%15*60,60+Math.floor(p/15)*60,7,'#462614')
+ a.forEach((p,k)=>{
+ let x=60+p%15*60,y=60+Math.floor(p/15)*60,f=g.createRadialGradient(x-10,y-12,1,x,y,28)
+ f.addColorStop(0,k%2?'white':'#56616a');f.addColorStop(1,k%2?'#d4cabc':'#040710')
+ dot(x+1,y+4,28,'#61391066');dot(x,y,28,f);if(k===a.length-1)dot(x,y,5,'#ff593c')
+ })
+}
+function lobby(){
+ root.innerHTML='<h1>오목당</h1><p>한 기기에서 친구와 번갈아 두세요</p>'+rooms.map((a,i)=>`<button class=room onclick="play(${i})">대국방 0${i+1}<canvas></canvas><span>${winner(a)|| (a.length?a.length+'수 · 이어 두기':'새 대국')}</span></button>`).join('')+'<small>15 × 15　·　흑 선공　·　다섯 개 이상 이으면 승리</small>'+notice
+ document.querySelectorAll('canvas').forEach((el,i)=>draw(el,rooms[i]))
+}
+function play(i){
+ slot=i
+ let a=rooms[i],end=winner(a)
+ root.innerHTML=`대국방 0${i+1}<h2>${end||(a.length%2?'○ 백':'● 흑')+' 차례'} · ${a.length}수</h2><canvas></canvas><button onclick="lobby()">로비</button><button onclick="undo()">한 수 취소</button><button onclick="resetRoom()">새 대국</button><small>${notice}</small>`
+ let el=document.querySelector('canvas');draw(el,a)
+ el.onclick=e=>{
+ let x=Math.round(e.offsetX*16/el.clientWidth)-1,y=Math.round(e.offsetY*16/el.clientHeight)-1,p=y*15+x
+ if(end||x<0||y<0||x>14||y>14||a.includes(p))return
+ a.push(p);save();play(i)
+ }
+}
+function undo(){rooms[slot].pop();save();play(slot)}
+function resetRoom(){if(confirm('현재 방의 기록을 지우고 다시 시작할까요?')){rooms[slot]=[];save();play(slot)}}
+lobby()
+</script></html>

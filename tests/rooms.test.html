@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>오목당 — 규칙/방 로직 테스트</title>
+<style>
+  body { background: #0b3532; color: #f4f0e6; font: 14px/1.5 -apple-system, "Noto Sans CJK KR", sans-serif; padding: 24px; }
+  h1 { font-size: 18px; }
+  pre { white-space: pre-wrap; background: rgba(0,0,0,.25); padding: 16px; border-radius: 10px; }
+  .pass { color: #8ff0c0; }
+  .fail { color: #ff9a8a; }
+</style>
+</head>
+<body>
+<h1>오목당 — 규칙 / 대국방 로직 테스트</h1>
+<pre id="out">실행 중…</pre>
+
+<script src="../server/src/omok.js"></script>
+<script src="../server/src/rooms.js"></script>
+<script>
+(async function () {
+  const R = window.OmokRules;
+  const M = window.OmokRooms;
+  const lines = [];
+  let pass = 0;
+  let fail = 0;
+
+  function ok(name, cond, detail) {
+    if (cond) { pass += 1; lines.push('✔ ' + name); }
+    else { fail += 1; lines.push('✘ ' + name + (detail ? '  → ' + detail : '')); }
+  }
+  function eq(name, actual, expected) {
+    ok(name, actual === expected, 'actual=' + JSON.stringify(actual) + ' expected=' + JSON.stringify(expected));
+  }
+
+  /* ── 규칙 ─────────────────────────────────────────────── */
+  function put(board, cells, color) {
+    cells.forEach(([x, y]) => R.setStone(board, x, y, R.colorValue(color)));
+  }
+
+  let b = R.createBoard();
+  put(b, [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0]], 'black');
+  let line = R.winningLine(b, 2, 0, 'black');
+  eq('가로 5목 승리', line && line.length, 5);
+
+  b = R.createBoard();
+  put(b, [[7, 3], [7, 4], [7, 5], [7, 6], [7, 7]], 'white');
+  line = R.winningLine(b, 7, 6, 'white');
+  eq('세로 5목 승리', line && line.length, 5);
+
+  b = R.createBoard();
+  put(b, [[2, 2], [3, 3], [4, 4], [5, 5], [6, 6]], 'black');
+  line = R.winningLine(b, 4, 4, 'black');
+  eq('대각선(↘) 5목 승리', line && line.length, 5);
+
+  b = R.createBoard();
+  put(b, [[10, 2], [9, 3], [8, 4], [7, 5], [6, 6]], 'white');
+  line = R.winningLine(b, 8, 4, 'white');
+  eq('대각선(↙) 5목 승리', line && line.length, 5);
+
+  b = R.createBoard();
+  put(b, [[1, 1], [2, 1], [3, 1], [4, 1]], 'black');
+  eq('4목은 승리 아님', R.winningLine(b, 2, 1, 'black'), null);
+
+  b = R.createBoard();
+  put(b, [[1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1]], 'black');
+  line = R.winningLine(b, 4, 1, 'black');
+  eq('6목(자유룰)도 승리, 줄 길이 6', line && line.length, 6);
+
+  b = R.createBoard();
+  put(b, [[1, 1], [2, 1], [4, 1], [5, 1], [6, 1]], 'black');
+  eq('중간이 끊긴 줄은 승리 아님', R.winningLine(b, 5, 1, 'black'), null);
+
+  b = R.createBoard();
+  R.setStone(b, 3, 3, 1);
+  eq('이미 있는 자리에는 둘 수 없음', R.setStone(b, 3, 3, 2), false);
+  eq('빈 자리는 둘 수 있음', R.isEmpty(b, 4, 4), true);
+
+  b = R.createBoard();
+  R.setStone(b, 0, 0, 1);
+  R.setStone(b, 14, 14, 2);
+  const serialized = R.serializeStones(b);
+  eq('보드 직렬화 개수', serialized.length, 2);
+  eq('직렬화 색 이름', serialized[0].c, 'black');
+
+  /* ── 방 관리자 ────────────────────────────────────────── */
+  function makeManager(opts) {
+    const events = [];
+    const manager = M.createRoomManager(Object.assign({
+      roomCount: 3,
+      graceMs: 30,
+      onState: () => events.push('state'),
+      onLobby: () => events.push('lobby'),
+      onNotice: (room, kind, payload) => events.push('notice:' + kind + (payload.color ? ':' + payload.color : ''))
+    }, opts || {}));
+    return { manager, events };
+  }
+
+  {
+    const { manager } = makeManager();
+    const a = manager.join(1, 'A');
+    eq('첫 입장은 흑', a.color, 'black');
+    eq('첫 입장 후 1/2', manager.summary(1).count, 1);
+    eq('첫 입장 후 대기 상태', manager.summary(1).status, 'waiting');
+    const c = manager.join(1, 'C');
+    eq('두 번째 입장은 백', c.color, 'white');
+    eq('두 명이면 대국 중', manager.summary(1).status, 'playing');
+    const d = manager.join(1, 'D');
+    eq('세 번째 입장은 거절', d.ok, false);
+    eq('거절 사유 full', d.code, 'full');
+    const other = manager.join(2, 'B');
+    eq('다른 방은 따로 흑', other.color, 'black');
+    eq('1번 방은 그대로 2명', manager.summary(1).count, 2);
+  }
+
+  {
+    const { manager } = makeManager();
+    manager.join(3, 'A');
+    manager.join(3, 'B');
+    const wrongTurn = manager.move(3, 'B', 7, 7);
+    eq('백이 먼저 두면 거절', wrongTurn.ok, false);
+    eq('턴 거절 코드', wrongTurn.code, 'not_your_turn');
+    const first = manager.move(3, 'A', 7, 7);
+    eq('흑의 첫 수 성공', first.ok, true);
+    eq('첫 수 후 백 차례', manager.summary(3).turn, 'white');
+    const dup = manager.move(3, 'B', 7, 7);
+    eq('같은 자리 중복 거절', dup.code, 'occupied');
+    const outside = manager.move(3, 'B', 15, 3);
+    eq('판 밖 거절', outside.code, 'out_of_range');
+
+    const seq = [
+      [0, 14], [6, 6],
+      [1, 14], [5, 5],
+      [2, 14], [4, 4],
+      [3, 14], [3, 3]
+    ];
+    seq.forEach(([x, y]) => {
+      const token = manager.summary(3).turn === 'black' ? 'A' : 'B';
+      const r = manager.move(3, token, x, y);
+      if (!r.ok) lines.push('  (move ' + x + ',' + y + ' → ' + r.code + ')');
+    });
+    const state = manager.stateFor(manager.getRoom(3), 'A');
+    eq('대각선 승리 판정', state.winner, 'black');
+    eq('대국 종료 상태', state.status, 'finished');
+    eq('승리 줄 5개 이상', state.winLine.length >= 5, true);
+    eq('내 색 표시', state.you, 'black');
+  }
+
+  {
+    const { manager } = makeManager();
+    manager.join(2, 'A');
+    manager.join(2, 'B');
+    manager.move(2, 'A', 1, 1);
+    const waiting = manager.rematch(2, 'A', 'request');
+    eq('대국 중에는 새 대국 요청 불가', waiting.code, 'in_progress');
+
+    // 이제 백 차례부터: 흑이 가로 5목을 완성한다. (백은 5목이 되지 않게 흩어 둔다)
+    const moves = [[10, 10], [0, 0], [12, 10], [1, 0], [10, 12], [2, 0], [12, 12], [3, 0], [11, 14], [4, 0]];
+    moves.forEach(([x, y]) => {
+      const token = manager.summary(2).turn === 'black' ? 'A' : 'B';
+      const result = manager.move(2, token, x, y);
+      if (!result.ok) lines.push('  (move ' + x + ',' + y + ' → ' + result.code + ')');
+    });
+    const done = manager.summary(2);
+    eq('새 대국 전 흑 승리', done.status, 'finished');
+
+    const req = manager.rematch(2, 'A', 'request');
+    eq('새 대국 요청 접수', req.requested, true);
+    const st = manager.stateFor(manager.getRoom(2), 'B');
+    eq('상대에게 요청 표시', st.rematch.requestedBy, 'black');
+    const cancel = manager.rematch(2, 'A', 'request');
+    eq('다시 누르면 요청 취소', cancel.cancelled, true);
+
+    manager.rematch(2, 'A', 'request');
+    const accept = manager.rematch(2, 'B', 'accept');
+    eq('상대 수락 시 새 대국', accept.reset, true);
+    const fresh = manager.stateFor(manager.getRoom(2), 'B');
+    eq('새 대국은 빈 판', fresh.stones.length, 0);
+    eq('새 대국은 흑 차례', fresh.turn, 'black');
+    eq('새 대국 후에도 2명', fresh.count, 2);
+    eq('새 대국에서 흑/백 교대 (B가 흑)', fresh.you, 'black');
+  }
+
+  {
+    const { manager } = makeManager();
+    manager.join(1, 'A');
+    manager.join(1, 'B');
+    manager.move(1, 'A', 3, 3);
+    manager.leave(1, 'B');
+    const after = manager.summary(1);
+    eq('한 명 나가면 1/2', after.count, 1);
+    eq('한 명 나가면 판 초기화', after.stones.length, 0);
+    eq('남은 사람은 대기', after.status, 'waiting');
+    manager.leave(1, 'A');
+    eq('모두 나가면 0/2', manager.summary(1).count, 0);
+  }
+
+  {
+    const { manager, events } = makeManager({ graceMs: 30 });
+    manager.join(1, 'A');
+    manager.join(1, 'B');
+    manager.disconnect(1, 'B');
+    eq('연결 끊김 알림', events.includes('notice:disconnected:white'), true);
+    const state = manager.stateFor(manager.getRoom(1), 'A');
+    eq('끊긴 상대 표시', state.seats.white.connected, false);
+    eq('자리는 아직 유지', state.count, 2);
+    manager.join(1, 'B');
+    const back = manager.stateFor(manager.getRoom(1), 'A');
+    eq('같은 토큰 재접속은 원래 자리', back.seats.white.connected, true);
+    manager.disconnect(1, 'B');
+    await new Promise((r) => setTimeout(r, 70));
+    eq('유예 시간이 지나면 자리 해제', manager.summary(1).count, 1);
+  }
+
+  {
+    const { manager } = makeManager();
+    manager.join(1, 'A');
+    manager.join(1, 'B');
+    manager.move(1, 'A', 7, 7);
+    manager.move(1, 'B', 7, 8);
+    const st = manager.stateFor(manager.getRoom(1), 'A');
+    eq('마지막 수 기록', st.lastMove.x, 7);
+    eq('마지막 수 색', st.lastMove.c, 'white');
+    eq('돌 개수', st.stones.length, 2);
+  }
+
+  const out = document.getElementById('out');
+  out.innerHTML = lines.map((l) => `<span class="${l.startsWith('✔') ? 'pass' : 'fail'}">${l}</span>`).join('\n')
+    + `\n\n통과 ${pass} · 실패 ${fail}`;
+  window.__testResult = { pass, fail, lines };
+})();
+</script>
+</body>
+</html>
