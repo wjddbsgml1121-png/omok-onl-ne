@@ -29,6 +29,7 @@ export class GameView {
     this.chipBlack = document.getElementById('chip-black');
     this.chipWhite = document.getElementById('chip-white');
     this.turnEl = document.getElementById('turn-text');
+    this.timerEl = document.getElementById('turn-timer');
     this.badge = document.getElementById('conn-game');
 
     this.btnLeave = document.getElementById('btn-leave');
@@ -50,6 +51,8 @@ export class GameView {
     this.state = null;
     this.room = null;
     this.me = null;
+    this.serverOffset = 0;
+    this.timerInterval = null;
 
     this.bind();
     this.updateSoundButton(audio.isMuted());
@@ -93,6 +96,7 @@ export class GameView {
     this.state = null;
     this.room = null;
     this.me = null;
+    this.stopTimerLoop();
     this.hideSheet();
     if (this.hint) this.hint.hidden = true;
     this.screen.hidden = true;
@@ -159,6 +163,9 @@ export class GameView {
     const prev = this.state;
     this.state = state;
     if (state.you) this.me = state.you;
+    if (typeof state.serverNow === 'number') {
+      this.serverOffset = state.serverNow - Date.now();
+    }
 
     const prevLast = prev && prev.lastMove;
     if (state.lastMove && (!prevLast || prevLast.x !== state.lastMove.x || prevLast.y !== state.lastMove.y)) {
@@ -190,6 +197,7 @@ export class GameView {
     }
     this.turnEl.textContent = turnText;
     this.turnEl.classList.toggle('is-mine', s.status === 'playing' && s.turn === me);
+    this.syncTimerDisplay(s);
 
     if (this.hint) {
       const waiting = s.status === 'waiting' || s.count < 2;
@@ -209,6 +217,40 @@ export class GameView {
     }
 
     this.updateSheet(s, me);
+  }
+
+  syncTimerDisplay(s) {
+    if (!this.timerEl) return;
+    if (!s || s.status !== 'playing' || s.count < 2 || !s.turnDeadline) {
+      this.timerEl.hidden = true;
+      this.timerEl.classList.remove('is-urgent');
+      this.stopTimerLoop();
+      return;
+    }
+    this.timerEl.hidden = false;
+    this.renderTimerTick();
+    if (!this.timerInterval) {
+      this.timerInterval = setInterval(() => this.renderTimerTick(), 200);
+    }
+  }
+
+  renderTimerTick() {
+    if (!this.timerEl || !this.state || !this.state.turnDeadline) return;
+    const msLeft = this.state.turnDeadline - (Date.now() + this.serverOffset);
+    const secLeft = Math.max(0, Math.min(9, Math.ceil(msLeft / 1000)));
+    this.timerEl.textContent = `${secLeft}초`;
+    this.timerEl.classList.toggle('is-urgent', secLeft <= 3);
+  }
+
+  stopTimerLoop() {
+    if (this.timerInterval) {
+      clearInterval(this.timerInterval);
+      this.timerInterval = null;
+    }
+    if (this.timerEl) {
+      this.timerEl.hidden = true;
+      this.timerEl.classList.remove('is-urgent');
+    }
   }
 
   setChip(node, color, s, me) {

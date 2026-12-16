@@ -156,6 +156,9 @@ net.on('notice', (msg) => {
     case 'rematch_started':
       toast(`새 대국을 시작해요 · ${COLOR_NAME[msg.payload && msg.payload.color === myColor ? other : myColor]} 선공`, 2200);
       break;
+    case 'turn_timeout':
+      toast(payload.nextTurn === myColor ? '상대 시간 초과! 내 차례예요' : '9초가 지나 차례가 넘어갔어요', 2400);
+      break;
     case 'taken_over':
       toast('다른 탭에서 접속했어요', 3000);
       break;

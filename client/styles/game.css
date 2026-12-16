@@ -60,8 +60,14 @@
 .pchip.is-away { opacity: .5; }
 .pchip.is-away em { opacity: 1; }
 
-.turn {
+.turn-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   min-width: 6.5em;
+}
+.turn {
   text-align: center;
   font-size: 12px;
   font-weight: 700;
@@ -70,6 +76,30 @@
   white-space: nowrap;
 }
 .turn.is-mine { color: #ffe9bd; text-shadow: 0 0 12px rgba(246, 205, 134, .5); }
+.turn-timer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.3em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(246, 205, 134, .16);
+  border: 1px solid rgba(246, 205, 134, .35);
+  color: #ffe9bd;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.turn-timer.is-urgent {
+  background: rgba(235, 87, 67, .24);
+  border-color: rgba(255, 120, 100, .65);
+  color: #ffd4cc;
+  animation: timerPulse .6s ease-in-out infinite alternate;
+}
+@keyframes timerPulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.07); }
+}
 
 /* ── 보드 ─────────────────────────────────────────────────────── */
 .board-host {

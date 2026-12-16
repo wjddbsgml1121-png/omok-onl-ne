@@ -25,6 +25,7 @@
     var o = options || {};
     var roomCount = o.roomCount || 3;
     var graceMs = o.graceMs === undefined ? 20000 : o.graceMs;
+    var turnTimeoutMs = o.turnTimeoutMs === undefined ? 9000 : o.turnTimeoutMs;
     var onState = o.onState || function () {};
     var onLobby = o.onLobby || function () {};
     var onNotice = o.onNotice || function () {};
@@ -45,8 +46,36 @@
         winLine: [],
         lastMove: null,
         seats: { black: null, white: null },
-        rematch: { requestedBy: null }
+        rematch: { requestedBy: null },
+        turnTimer: null,
+        turnDeadline: null
       };
+    }
+
+    function clearTurnTimer(room) {
+      if (room.turnTimer) {
+        unschedule(room.turnTimer);
+        room.turnTimer = null;
+      }
+      room.turnDeadline = null;
+    }
+
+    function armTurnTimer(room) {
+      clearTurnTimer(room);
+      if (turnTimeoutMs <= 0 || room.status !== 'playing' || seatCount(room) !== 2) return;
+      room.turnDeadline = Date.now() + turnTimeoutMs;
+      room.turnTimer = schedule(function () {
+        room.turnTimer = null;
+        if (room.status !== 'playing' || seatCount(room) !== 2) {
+          room.turnDeadline = null;
+          return;
+        }
+        var prevTurn = room.turn;
+        room.turn = rules.otherColor(prevTurn);
+        armTurnTimer(room);
+        changed(room);
+        notice(room, 'turn_timeout', { prevTurn: prevTurn, nextTurn: room.turn });
+      }, turnTimeoutMs);
     }
 
     function makeSeat(token) {
@@ -89,12 +118,23 @@
       room.rematch = { requestedBy: null };
       var count = seatCount(room);
       room.status = count === 2 ? 'playing' : count === 1 ? 'waiting' : 'empty';
+      armTurnTimer(room);
     }
 
     function syncStatus(room) {
       var count = seatCount(room);
-      if (room.status === 'finished') return;
-      room.status = count === 2 ? 'playing' : count === 1 ? 'waiting' : 'empty';
+      if (room.status === 'finished') {
+        clearTurnTimer(room);
+        return;
+      }
+      var nextStatus = count === 2 ? 'playing' : count === 1 ? 'waiting' : 'empty';
+      var wasPlaying = room.status === 'playing';
+      room.status = nextStatus;
+      if (nextStatus === 'playing' && (!wasPlaying || !room.turnTimer)) {
+        armTurnTimer(room);
+      } else if (nextStatus !== 'playing') {
+        clearTurnTimer(room);
+      }
     }
 
     function summary(room) {
@@ -133,7 +173,10 @@
         winner: room.winner,
         winLine: room.winLine,
         rematch: { requestedBy: room.rematch.requestedBy },
-        seats: seats
+        seats: seats,
+        turnDeadline: room.turnDeadline,
+        turnTimeoutMs: turnTimeoutMs,
+        serverNow: Date.now()
       };
     }
 
@@ -252,12 +295,15 @@
         room.winner = color;
         room.winLine = line;
         room.status = 'finished';
+        clearTurnTimer(room);
       } else if (room.moveCount >= rules.CELLS) {
         room.winner = 'draw';
         room.winLine = [];
         room.status = 'finished';
+        clearTurnTimer(room);
       } else {
         room.turn = rules.otherColor(color);
+        armTurnTimer(room);
       }
 
       changed(room);
