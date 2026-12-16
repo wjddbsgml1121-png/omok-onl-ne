@@ -3,10 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b3532">
-<meta name="description" content="오목당 — 15×15, 자유룰, 2인 온라인 오목. 친구와 링크로 바로 한 판.">
-<title>오목당 · Omok Online</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b3532'/%3E%3Ccircle cx='24' cy='32' r='10' fill='%23142026'/%3E%3Ccircle cx='41' cy='32' r='10' fill='%23f4efe4'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#0b1829">
+<meta name="description" content="오목당 — 15×15, 자유룰, 2인 온라인 오목. 밤하늘 아래 대국방에서 친구와 링크로 바로 한 판.">
+<title>오목당 · OMOK HOUSE</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1829'/%3E%3Ccircle cx='24' cy='32' r='10' fill='%23141d2b'/%3E%3Ccircle cx='41' cy='32' r='10' fill='%23fff3dc'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&family=Noto+Serif+KR:wght@600;700;900&display=swap">
 <link rel="stylesheet" href="styles/base.css">
 <link rel="stylesheet" href="styles/lobby.css">
 <link rel="stylesheet" href="styles/game.css">
@@ -23,61 +26,115 @@
 <body>
 
 <!-- ── 로비 ─────────────────────────────────────────────────────────── -->
-<section id="screen-lobby" class="screen">
+<section id="screen-lobby" class="screen screen--lobby">
+  <div class="lobby-sky" aria-hidden="true"></div>
+  <div class="lobby-stage" id="lobby-stage" aria-hidden="true"></div>
+
   <div class="lobby-inner">
-    <header class="lobby-head">
-      <span class="rule" aria-hidden="true"></span>
-      <span class="stone stone--black" aria-hidden="true"></span>
-      <h1 class="title">오목당</h1>
-      <span class="stone stone--white" aria-hidden="true"></span>
-      <span class="rule" aria-hidden="true"></span>
+    <header class="lobby-hero">
+      <p class="brand">OMOK HOUSE</p>
+      <h1 class="title">오 목 당</h1>
     </header>
-    <p class="subtitle">친구와 함께할 대국방을 선택하세요</p>
 
-    <div class="rooms" id="rooms"></div>
-
-    <p class="footnote"><span>15 × 15</span><span>자유룰</span><span>2인 대전</span></p>
-
-    <div class="lobby-foot">
-      <button class="conn" id="conn-lobby" type="button">서버 연결 중…</button>
+    <div class="lobby-panel">
+      <div class="panel-head">
+        <h2>대국방</h2>
+        <span class="panel-meta">15 × 15 · 자유룰</span>
+      </div>
+      <div class="rooms" id="rooms"></div>
+      <div class="lobby-foot">
+        <button class="conn" id="conn-lobby" type="button" data-status="connecting">서버 연결 중…</button>
+      </div>
     </div>
   </div>
 </section>
 
 <!-- ── 대국 ─────────────────────────────────────────────────────────── -->
-<section id="screen-game" class="screen" hidden>
-  <div class="game-top">
-    <button class="ghost-btn" id="btn-leave" type="button">로비</button>
-    <span class="room-name" id="game-room">대국방 01</span>
-    <button class="conn conn--mini" id="conn-game" type="button">서버 연결 중…</button>
+<section id="screen-game" class="screen screen--game" hidden>
+  <div class="game-sky" aria-hidden="true"></div>
+
+  <header class="game-top">
+    <button class="icon-btn" id="btn-leave" type="button" aria-label="로비로 돌아가기">
+      <svg width="14" height="20" viewBox="0 0 14 20" fill="none" aria-hidden="true">
+        <polyline points="11,2 3,10 11,18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+    <h1 class="game-title" id="game-room">대국방 01</h1>
+    <button class="icon-btn" id="btn-menu" type="button" aria-label="더보기" aria-haspopup="true" aria-expanded="false">
+      <svg width="19" height="19" viewBox="0 0 19 19" fill="currentColor" aria-hidden="true">
+        <circle cx="3" cy="9.5" r="1.7"/><circle cx="9.5" cy="9.5" r="1.7"/><circle cx="16" cy="9.5" r="1.7"/>
+      </svg>
+    </button>
+  </header>
+
+  <div class="menu-pop" id="menu-pop" hidden>
+    <button class="menu-item" id="menu-invite" type="button">초대 링크 복사</button>
+    <button class="menu-item" id="menu-view" type="button">입체 시점</button>
+    <button class="menu-item" id="menu-sound" type="button">효과음 끄기</button>
   </div>
 
-  <div class="players">
-    <span class="pchip" id="chip-black"><i class="mini-stone mini-stone--black"></i><b>흑</b><em></em></span>
-    <span class="turn-wrap">
-      <span class="turn" id="turn-text">상대를 기다리는 중</span>
-      <span class="turn-timer" id="turn-timer" hidden>9초</span>
+  <!-- 상대(위 카드) -->
+  <div class="player-card player-card--opp" id="card-opp">
+    <span class="stone-badge stone-badge--white" id="opp-stone" aria-hidden="true"></span>
+    <span class="player-meta">
+      <b id="opp-name">대기 중...</b>
+      <em id="opp-color">백돌</em>
     </span>
-    <span class="pchip" id="chip-white"><i class="mini-stone mini-stone--white"></i><b>백</b><em></em></span>
+    <span class="player-timer" id="opp-timer">--:--</span>
   </div>
 
-  <div class="board-host" id="board-host">
-    <div class="board-hint" id="board-hint" hidden></div>
+  <!-- 판 -->
+  <div class="board-wrap">
+    <div class="board-host" id="board-host">
+      <div class="board-hint" id="board-hint" hidden></div>
+    </div>
   </div>
 
-  <div class="game-bottom">
-    <button class="pill" id="btn-view" type="button">위에서 보기</button>
-    <button class="pill" id="btn-invite" type="button">초대 링크</button>
-    <button class="pill pill--icon" id="btn-sound" type="button" aria-label="소리 켜기/끄기">🔊</button>
-    <button class="pill pill--gold" id="btn-rematch" type="button" hidden>새 대국</button>
+  <!-- 나(아래 카드) -->
+  <div class="player-card player-card--me" id="card-me">
+    <span class="stone-badge stone-badge--black" id="me-stone" aria-hidden="true"></span>
+    <span class="player-meta">
+      <b id="me-name">나</b>
+      <em id="me-color">흑돌</em>
+    </span>
+    <span class="player-timer" id="me-timer">--:--</span>
   </div>
 
-  <div class="sheet" id="sheet" hidden>
-    <p class="sheet-title" id="sheet-title"></p>
-    <p class="sheet-sub" id="sheet-sub"></p>
-    <div class="sheet-actions">
-      <button class="pill pill--gold" id="sheet-primary" type="button">새 대국</button>
-      <button class="pill" id="sheet-secondary" type="button">로비로</button>
+  <p class="turn-banner" id="turn-text">상대 입장 대기 중</p>
+
+  <div class="game-actions">
+    <button class="act-btn" id="btn-undo" type="button">무르기</button>
+    <button class="act-btn" id="btn-chat" type="button">채팅<span class="badge-dot" id="chat-dot" hidden></span></button>
+    <button class="act-btn" id="btn-resign" type="button">기권</button>
+  </div>
+
+  <!-- 채팅 서랍 -->
+  <div class="chat-drawer" id="chat-drawer" aria-hidden="true">
+    <div class="chat-head">
+      <b>채팅</b>
+      <button class="chat-close" id="chat-close" type="button" aria-label="채팅 닫기">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+          <line x1="2" y1="2" x2="12" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <line x1="12" y1="2" x2="2" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </div>
+    <div class="chat-list" id="chat-list"></div>
+    <form class="chat-form" id="chat-form" autocomplete="off">
+      <input id="chat-input" type="text" maxlength="120" placeholder="메시지를 입력하세요" enterkeyhint="send" aria-label="채팅 메시지">
+      <button type="submit" id="chat-send">전송</button>
+    </form>
+  </div>
+
+  <!-- 결과 · 무르기 요청 · 기권 확인 대화상자 -->
+  <div class="overlay" id="overlay" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+      <h2 class="dialog-title" id="dialog-title"></h2>
+      <p class="dialog-sub" id="dialog-sub"></p>
+      <div class="dialog-actions">
+        <button class="btn-primary" id="dialog-primary" type="button">확인</button>
+        <button class="btn-secondary" id="dialog-secondary" type="button">취소</button>
+      </div>
     </div>
   </div>
 </section>

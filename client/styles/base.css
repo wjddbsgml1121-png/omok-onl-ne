@@ -1,27 +1,25 @@
-/* 오목당 — 공통 토큰 · 배경 · 공용 컴포넌트 */
+/* 오목당 v2 — 공통 토큰 · 밤하늘 배경 · 버튼 · 토스트 */
 :root {
-  --pine-900: #041d1a;
-  --pine-800: #072925;
-  --pine-700: #0b3532;
-  --pine-600: #0f423b;
-  --pine-500: #19584e;
-  --jade-700: #174c45;
-  --jade-600: #1b574e;
-  --jade-500: #216459;
-  --jade-400: #2c7367;
-  --jade-300: #5d9a90;
-  --gold-500: #d3a25a;
-  --gold-400: #e7b972;
-  --gold-300: #f6cd86;
-  --gold-200: #ffe1a5;
-  --ivory: #f4f0e6;
-  --ivory-dim: #d9d6cd;
-  --ink: #101f1d;
-  --radius-card: 16px;
+  --bg: #0b1829;
+  --panel: #182c44;
+  --surface: #1b3047;
+  --surface-2: #263c54;
+  --surface-3: #1b2b40;
+  --cream: #fff3dc;
+  --gold: #ffcb90;
+  --gold-strong: #ffcf99;
+  --muted: #a4b4c8;
+  --mint: #80e5cd;
+  --ink-text: #132035;
+  --divider: #2a394c;
+  --danger: #e0574a;
+  --red-dot: #d90b03;
+  --radius-card: 17px;
   --ease: cubic-bezier(.23, .61, .36, 1);
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
-  --font: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, "Noto Sans CJK KR", "Segoe UI", sans-serif;
+  --font-sans: "Noto Sans KR", "Noto Sans CJK KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, "Segoe UI", sans-serif;
+  --font-serif: "Noto Serif KR", "Noto Serif CJK KR", "Nanum Myeongjo", "Apple SD Gothic Neo", serif;
 }
 
 * { box-sizing: border-box; }
@@ -31,150 +29,82 @@ html, body { height: 100%; }
 body {
   margin: 0;
   min-height: 100%;
-  font-family: var(--font);
-  color: var(--ivory);
-  background-color: var(--pine-800);
-  background-image:
-    radial-gradient(118% 84% at 50% -10%, #1f685b 0%, #19584e 22%, #11463f 46%, #0b3532 70%, #072925 100%),
-    radial-gradient(130% 110% at 84% 4%, rgba(198, 216, 208, .26) 0%, rgba(198, 216, 208, .05) 26%, rgba(0, 0, 0, 0) 54%);
-  background-attachment: fixed;
+  font-family: var(--font-sans);
+  color: var(--cream);
+  background: var(--bg);
   -webkit-text-size-adjust: 100%;
   word-break: keep-all;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
-}
-
-/* 아주 옅은 필름 그레인 — Blender 렌더의 거친 질감을 살짝만 */
-body::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  opacity: .05;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+  -webkit-font-smoothing: antialiased;
 }
 
 button { font: inherit; color: inherit; }
-
 [hidden] { display: none !important; }
 
-#app { min-height: 100%; }
-.screen { position: relative; z-index: 1; min-height: 100dvh; display: flex; flex-direction: column; }
+.screen {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 
 .noscript { padding: 40px; text-align: center; }
 
-/* ── 상태 배지 ─────────────────────────────────────────────────── */
+/* ── 연결 상태 (민트 점 + 문구) ───────────────────────────────── */
 .conn {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 14px;
+  gap: 12px;
+  padding: 6px 10px;
+  border: 0;
   border-radius: 999px;
-  border: 1px solid rgba(246, 205, 134, .22);
-  background: rgba(4, 29, 26, .45);
-  color: rgba(232, 240, 236, .82);
-  font-size: 12px;
-  font-weight: 600;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
   letter-spacing: .01em;
   cursor: pointer;
-  transition: background .2s, color .2s, border-color .2s;
 }
 .conn::before {
   content: "";
-  width: 7px; height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: var(--gold-300);
-  box-shadow: 0 0 0 3px rgba(246, 205, 134, .14);
+  background: var(--mint);
   flex: none;
 }
-.conn[data-status="online"]::before { background: #6fe0b0; box-shadow: 0 0 0 3px rgba(111, 224, 176, .16); }
-.conn[data-status="online"] { border-color: rgba(111, 224, 176, .24); }
+.conn[data-status="connecting"]::before,
 .conn[data-status="slow"]::before,
-.conn[data-status="retry"]::before,
-.conn[data-status="connecting"]::before { animation: pulse-dot 1.4s var(--ease) infinite; }
-.conn[data-status="offline"]::before { background: #f08b7a; box-shadow: 0 0 0 3px rgba(240, 139, 122, .16); }
-.conn[data-status="offline"] { border-color: rgba(240, 139, 122, .3); color: #ffd9d0; }
-.conn--mini { font-size: 11px; padding: 5px 10px; }
+.conn[data-status="retry"]::before { background: var(--gold); animation: pulse-dot 1.4s var(--ease) infinite; }
+.conn[data-status="offline"] { color: #ffb9ad; }
+.conn[data-status="offline"]::before { background: var(--danger); }
 
 @keyframes pulse-dot {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: .35; transform: scale(.82); }
 }
 
-/* ── 버튼 ─────────────────────────────────────────────────────── */
-.pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 0 15px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, .13);
-  background: rgba(255, 255, 255, .06);
-  color: #e8f1ed;
-  font-size: 13.5px;
-  font-weight: 700;
-  letter-spacing: .01em;
-  cursor: pointer;
-  transition: transform .12s var(--ease), background .18s, border-color .18s, filter .18s;
-}
-.pill:hover { background: rgba(255, 255, 255, .11); }
-.pill:active { transform: scale(.97); }
-.pill--gold {
-  border-color: rgba(246, 205, 134, .5);
-  background: linear-gradient(180deg, #ffe6b3, #e7bf7d);
-  color: #3d2a0f;
-  box-shadow: 0 6px 16px -8px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .75);
-}
-.pill--gold:hover { filter: brightness(1.04); background: linear-gradient(180deg, #ffe6b3, #e7bf7d); }
-.pill--icon { min-width: 44px; padding: 0 10px; font-size: 15px; }
-.pill[disabled] { opacity: .45; pointer-events: none; }
-
-.ghost-btn {
-  border: 0;
-  background: none;
-  color: rgba(226, 238, 233, .8);
-  font-size: 13px;
-  font-weight: 700;
-  padding: 8px 10px;
-  border-radius: 10px;
-  cursor: pointer;
-}
-.ghost-btn:hover { background: rgba(255, 255, 255, .07); color: #fff; }
-
-/* ── 돌(작은 표식) ─────────────────────────────────────────────── */
-.mini-stone {
-  width: 11px; height: 11px;
-  border-radius: 50%;
-  flex: none;
-  display: inline-block;
-}
-.mini-stone--black {
-  background: radial-gradient(circle at 32% 26%, #77828f 0%, #333d47 36%, #0b1016 72%, #04070a 100%);
-  box-shadow: inset -1px -1px 2px rgba(0, 0, 0, .6), inset 1px 1px 2px rgba(255, 255, 255, .18);
-}
-.mini-stone--white {
-  background: radial-gradient(circle at 32% 26%, #ffffff 0%, #f6f1e6 44%, #ded5c5 76%, #bdb1a0 100%);
-  box-shadow: inset -1px -1px 2px rgba(120, 105, 85, .4), inset 1px 1px 2px #fff;
-}
-
 /* ── 토스트 ───────────────────────────────────────────────────── */
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(104px + var(--safe-b));
+  bottom: calc(110px + var(--safe-b));
   transform: translate(-50%, 12px);
-  max-width: min(430px, 90vw);
+  width: max-content;
+  max-width: min(360px, 88vw);
   padding: 11px 16px;
-  border-radius: 13px;
-  background: rgba(5, 28, 26, .95);
-  border: 1px solid rgba(246, 205, 134, .2);
+  border-radius: 14px;
+  background: rgba(12, 26, 44, .96);
+  border: 1px solid rgba(255, 203, 144, .22);
   box-shadow: 0 18px 34px -16px #000;
-  color: #eff6f2;
+  color: var(--cream);
   font-size: 13px;
+  font-weight: 500;
   line-height: 1.45;
   text-align: center;
   opacity: 0;

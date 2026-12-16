@@ -1,6 +1,7 @@
 /*
- * 오목당 — 2D 대체 오목판
+ * 오목당 v2 — 2D 대체 오목판
  *  WebGL/Three.js를 쓸 수 없을 때(구형 기기·CDN 차단·?fallback=1) 같은 조작으로 둘 수 있는 판.
+ *  v2 디자인(단풍나무 판 · 먹빛 격자 · 빨간 마지막 수 점 #d90b03)을 그대로 따른다.
  *  공개 API는 board3d.js 와 동일하다.
  */
 
@@ -30,8 +31,9 @@ export function createBoard2D(host, options = {}) {
     canvas.height = Math.round(h * dpr);
     canvas.style.width = w + 'px';
     canvas.style.height = h + 'px';
-    const side = Math.min(w, h) * 0.98;
-    const margin = side * 0.055;
+    const side = Math.min(w, h);
+    // build.py: 판 364 안에서 격자 여백 21, 칸 23
+    const margin = side * (21 / 364);
     geometry = {
       side,
       margin,
@@ -49,6 +51,16 @@ export function createBoard2D(host, options = {}) {
     };
   }
 
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
   function draw() {
     const w = canvas.width / dpr;
     const h = canvas.height / dpr;
@@ -56,48 +68,54 @@ export function createBoard2D(host, options = {}) {
     ctx.clearRect(0, 0, w, h);
 
     const { side, margin, cell, ox, oy } = geometry;
+    const r = side * (4 / 364);
 
     // 판 그림자
     ctx.save();
     ctx.shadowColor = 'rgba(0,0,0,.5)';
     ctx.shadowBlur = side * 0.03;
     ctx.shadowOffsetY = side * 0.012;
-    ctx.fillStyle = '#241208';
-    roundRect(ox + side * 0.012, oy + side * 0.02, side * 0.976, side * 0.976, side * 0.012);
+    ctx.fillStyle = '#2a1508';
+    roundRect(ox, oy, side, side, r);
     ctx.fill();
     ctx.restore();
 
-    // 금색 테두리
-    ctx.fillStyle = '#c99646';
-    roundRect(ox + side * 0.006, oy + side * 0.008, side * 0.988, side * 0.984, side * 0.01);
+    // 놋쇠 띠 (얇게)
+    ctx.fillStyle = '#e79a33';
+    roundRect(ox + side * 0.002, oy + side * 0.002, side * 0.996, side * 0.996, r);
     ctx.fill();
 
-    // 나무판
-    const wood = ctx.createLinearGradient(ox, oy, ox + side, oy + side);
-    wood.addColorStop(0, '#f0d3a7');
-    wood.addColorStop(0.5, '#e6c294');
-    wood.addColorStop(1, '#d5aa7a');
+    // 단풍나무 윗판
+    const wood = ctx.createLinearGradient(ox, oy, ox, oy + side);
+    wood.addColorStop(0, '#f6c891');
+    wood.addColorStop(0.55, '#e8b57f');
+    wood.addColorStop(1, '#d29e69');
     ctx.fillStyle = wood;
-    ctx.fillRect(ox + side * 0.014, oy + side * 0.016, side * 0.972, side * 0.966);
+    roundRect(ox + side * 0.006, oy + side * 0.006, side * 0.988, side * 0.988, r);
+    ctx.fill();
 
-    // 결
+    // 가로 결
     ctx.save();
-    for (let i = 0; i < 26; i++) {
-      const y = oy + side * 0.016 + (i + 0.5) * (side * 0.966) / 26;
-      ctx.strokeStyle = i % 2 ? 'rgba(160,120,74,.10)' : 'rgba(255,242,216,.12)';
-      ctx.lineWidth = side * 0.006;
+    roundRect(ox + side * 0.006, oy + side * 0.006, side * 0.988, side * 0.988, r);
+    ctx.clip();
+    for (let i = 0; i < 90; i++) {
+      const y = oy + ((i + 0.5) / 90) * side;
+      const light = i % 3 === 0;
+      ctx.strokeStyle = light ? 'rgba(255, 224, 178, .18)' : 'rgba(150, 96, 48, .13)';
+      ctx.lineWidth = Math.max(0.6, side * 0.0022);
       ctx.beginPath();
-      ctx.moveTo(ox + side * 0.014, y);
-      for (let gx = 0; gx <= 8; gx++) {
-        ctx.lineTo(ox + side * 0.014 + (gx / 8) * side * 0.972, y + Math.sin(gx * 0.9 + i) * side * 0.0035);
+      for (let k = 0; k <= 12; k++) {
+        const x = ox + (k / 12) * side;
+        const yy = y + Math.sin(k * 0.7 + i * 0.9) * side * 0.0028;
+        if (k === 0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
       }
       ctx.stroke();
     }
     ctx.restore();
 
     // 격자
-    ctx.strokeStyle = 'rgba(74,44,26,.82)';
-    ctx.lineWidth = Math.max(1, side * 0.0035);
+    ctx.strokeStyle = 'rgba(62, 36, 20, .86)';
+    ctx.lineWidth = Math.max(0.8, side * (0.8 / 364));
     for (let i = 0; i < SIZE; i++) {
       const a = toScreen(i, 0);
       const b = toScreen(i, SIZE - 1);
@@ -105,28 +123,25 @@ export function createBoard2D(host, options = {}) {
       const d = toScreen(SIZE - 1, i);
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.stroke();
-      if (i === 0 || i === SIZE - 1) {
-        ctx.save();
-        ctx.lineWidth = Math.max(1.4, side * 0.005);
-        ctx.strokeRect(geometry.ox + margin, geometry.oy + margin, cell * (SIZE - 1), cell * (SIZE - 1));
-        ctx.restore();
-      }
     }
+    // 바깥 테두리 굵게
+    ctx.lineWidth = Math.max(1.2, side * (1.25 / 364));
+    ctx.strokeRect(ox + margin, oy + margin, cell * (SIZE - 1), cell * (SIZE - 1));
 
     // 화점
-    ctx.fillStyle = 'rgba(60,36,19,.9)';
+    ctx.fillStyle = 'rgba(52, 30, 15, .92)';
     [[0, 0], [-4, -4], [4, -4], [-4, 4], [4, 4]].forEach(([dx, dy]) => {
       const p = toScreen(7 + dx, 7 + dy);
-      ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1.6, cell * 0.11), 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1.8, cell * 0.13), 0, Math.PI * 2); ctx.fill();
     });
 
     // 고스트
-    if (hover && state.status === 'playing' && state.turn === state.you) {
+    if (hover && state.status === 'playing' && state.turn === state.you && state.you !== 'spectator') {
       const occupied = state.stones.some((s) => s.x === hover.x && s.y === hover.y);
       if (!occupied) {
         const p = toScreen(hover.x, hover.y);
         ctx.save();
-        ctx.globalAlpha = 0.35;
+        ctx.globalAlpha = 0.36;
         drawStone(p.x, p.y, state.you === 'white' ? 'white' : 'black', cell);
         ctx.restore();
       }
@@ -138,55 +153,47 @@ export function createBoard2D(host, options = {}) {
       drawStone(p.x, p.y, s.c, cell);
     });
 
-    // 마지막 돌
+    // 마지막 돌 빨간 점 (#d90b03)
     if (state.lastMove) {
       const p = toScreen(state.lastMove.x, state.lastMove.y);
-      ctx.fillStyle = '#ff5533';
-      ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(2, cell * 0.11), 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#d90b03';
+      ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1.8, cell * 0.148), 0, Math.PI * 2); ctx.fill();
     }
 
     // 승리 줄
     if (state.winLine && state.winLine.length) {
       ctx.save();
-      ctx.strokeStyle = 'rgba(255,208,120,.95)';
+      ctx.strokeStyle = 'rgba(255, 203, 144, .95)';
       ctx.lineWidth = Math.max(2, cell * 0.12);
       state.winLine.forEach((c) => {
         const p = toScreen(c.x, c.y);
-        ctx.beginPath(); ctx.arc(p.x, p.y, cell * 0.46, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(p.x, p.y, cell * 0.5, 0, Math.PI * 2); ctx.stroke();
       });
       ctx.restore();
     }
   }
 
   function drawStone(x, y, color, cell) {
-    const r = cell * 0.46;
+    const r = cell * (10.9 / 23);
     ctx.save();
-    ctx.shadowColor = 'rgba(40,24,10,.45)';
-    ctx.shadowBlur = r * 0.5;
-    ctx.shadowOffsetY = r * 0.22;
-    const grad = ctx.createRadialGradient(x - r * 0.34, y - r * 0.4, r * 0.1, x, y, r);
+    ctx.shadowColor = 'rgba(30,16,6,.5)';
+    ctx.shadowBlur = r * 0.45;
+    ctx.shadowOffsetY = r * 0.2;
+    const grad = ctx.createRadialGradient(x - r * 0.34, y - r * 0.38, r * 0.08, x, y, r);
     if (color === 'white') {
-      grad.addColorStop(0, '#fffdf6');
-      grad.addColorStop(0.55, '#f3ecdb');
-      grad.addColorStop(1, '#cabda8');
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.42, '#f3f0e8');
+      grad.addColorStop(0.8, '#d9d4cb');
+      grad.addColorStop(1, '#b9b2a8');
     } else {
-      grad.addColorStop(0, '#7c8794');
-      grad.addColorStop(0.45, '#39434d');
-      grad.addColorStop(1, '#080d12');
+      grad.addColorStop(0, '#8b96a3');
+      grad.addColorStop(0.22, '#4b5561');
+      grad.addColorStop(0.55, '#222a34');
+      grad.addColorStop(1, '#060a0f');
     }
     ctx.fillStyle = grad;
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
-  }
-
-  function roundRect(x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
   }
 
   function cellFromEvent(event) {
@@ -238,6 +245,11 @@ export function createBoard2D(host, options = {}) {
     setView() { /* 2D는 위에서 보는 시점 하나 */ },
     getView() { return 'top'; },
     resize: layout,
+    projectCell(x, y) {
+      const rect = canvas.getBoundingClientRect();
+      const p = toScreen(x, y);
+      return { x: rect.left + p.x, y: rect.top + p.y };
+    },
     destroy() {
       ro.disconnect();
       if (canvas.parentNode) canvas.parentNode.removeChild(canvas);

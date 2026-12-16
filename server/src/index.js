@@ -1,7 +1,8 @@
 /*
- * 오목당 (Omok Online) 서버
- *  - Express: /health, 클라이언트 정적 파일 서빙
+ * 오목당 (Omok Online) 서버 v2
+ *  - Express: /health, /api/rooms, 클라이언트 정적 파일 서빙
  *  - ws: 대국방 실시간 프로토콜
+ *      join / leave / move / undo_request / undo_response / chat / resign / rematch / ping
  */
 'use strict';
 
@@ -15,6 +16,7 @@ const { createRoomManager } = require('./rooms.js');
 const PORT = Number(process.env.PORT || 8080);
 const ROOM_COUNT = Number(process.env.ROOM_COUNT || 3);
 const GRACE_MS = Number(process.env.GRACE_MS || 20000);
+const TURN_TIMEOUT_MS = process.env.TURN_TIMEOUT_MS ? Number(process.env.TURN_TIMEOUT_MS) : undefined;
 
 /* ── 정적 파일 위치 ──────────────────────────────────────────────────
  * 로컬:  work/omok-online/server/src → ../../client
@@ -52,9 +54,11 @@ const clients = new Map(); // ws → { token, room }
 const manager = createRoomManager({
   roomCount: ROOM_COUNT,
   graceMs: GRACE_MS,
+  turnTimeoutMs: TURN_TIMEOUT_MS, // undefined 면 기본 9초
   onState(room) { sendRoomState(room); },
   onLobby() { broadcastLobby(); },
-  onNotice(room, kind, payload) { sendNotice(room, kind, payload); }
+  onNotice(room, kind, payload) { sendNotice(room, kind, payload); },
+  onChat(room, message) { broadcastChat(room, message); }
 });
 
 app.get('/health', (req, res) => {
@@ -62,6 +66,7 @@ app.get('/health', (req, res) => {
     ok: true,
     status: 'ok',
     service: 'omok-online',
+    version: 2,
     uptime: Math.round(process.uptime()),
     rooms: manager.summaries(),
     stats: manager.stats()
@@ -101,25 +106,35 @@ function broadcastLobby() {
   }
 }
 
+/* 방에 있는 모든 연결 — 자리(흑/백) + 관전자 */
+function roomClients(room) {
+  const list = [];
+  for (const [ws, meta] of clients) {
+    if (meta.room === room.id && ws.readyState === WebSocket.OPEN) list.push({ ws, meta });
+  }
+  return list;
+}
+
 function sendRoomState(room) {
-  for (const color of ['black', 'white']) {
-    const seat = room.seats[color];
-    if (!seat) continue;
-    const ws = sockets.get(seat.token);
-    if (!ws) continue;
-    send(ws, manager.stateFor(room, seat.token));
+  for (const { ws, meta } of roomClients(room)) {
+    send(ws, manager.stateFor(room, meta.token));
   }
 }
 
 function sendNotice(room, kind, payload) {
-  const message = { t: 'notice', kind, room: room.id, payload };
-  for (const color of ['black', 'white']) {
-    const seat = room.seats[color];
-    if (!seat) continue;
-    const ws = sockets.get(seat.token);
-    if (!ws) continue;
+  const p = payload || {};
+  const message = { t: 'notice', kind, room: room.id, payload: p };
+  for (const { ws, meta } of roomClients(room)) {
+    if (p.to && p.to !== meta.token) continue;
     send(ws, message);
+    // 방이 닫혀 내보내진 관전자는 이 방의 상태를 더 받지 않는다.
+    if (kind === 'room_closed') { meta.room = null; ws.room = null; }
   }
+}
+
+function broadcastChat(room, chatMessage) {
+  const message = { t: 'chat', room: room.id, message: chatMessage };
+  for (const { ws } of roomClients(room)) send(ws, message);
 }
 
 /** 같은 토큰의 이전 연결이 남아 있으면 정리한다(새로고침/중복 탭). */
@@ -145,6 +160,11 @@ function releaseSocket(ws) {
   if (meta.room) {
     manager.disconnect(meta.room, meta.token);
   }
+}
+
+function requireRoom(ws) {
+  if (!ws.room) { send(ws, { t: 'error', code: 'not_in_room' }); return false; }
+  return true;
 }
 
 wss.on('connection', (ws, req) => {
@@ -193,7 +213,9 @@ wss.on('connection', (ws, req) => {
       send(ws, {
         t: 'joined',
         room: result.room,
+        name: manager.getRoom(result.room).name,
         you: result.color,
+        spectator: !!result.spectator,
         resumed: !!result.resumed,
         graceMs: GRACE_MS,
         rooms: manager.summaries()
@@ -212,14 +234,42 @@ wss.on('connection', (ws, req) => {
     }
 
     if (msg.t === 'move') {
-      if (!ws.room) { send(ws, { t: 'error', code: 'not_in_room' }); return; }
+      if (!requireRoom(ws)) return;
       const result = manager.move(ws.room, ws.token, msg.x, msg.y);
       if (!result.ok) send(ws, { t: 'move_rejected', code: result.code, x: msg.x, y: msg.y });
       return;
     }
 
+    if (msg.t === 'undo_request') {
+      if (!requireRoom(ws)) return;
+      const result = manager.requestUndo(ws.room, ws.token);
+      if (!result.ok) send(ws, { t: 'undo_rejected', code: result.code });
+      return;
+    }
+
+    if (msg.t === 'undo_response') {
+      if (!requireRoom(ws)) return;
+      const result = manager.respondUndo(ws.room, ws.token, !!msg.accept);
+      if (!result.ok) send(ws, { t: 'undo_rejected', code: result.code });
+      return;
+    }
+
+    if (msg.t === 'chat') {
+      if (!requireRoom(ws)) return;
+      const result = manager.chat(ws.room, ws.token, msg.text);
+      if (!result.ok) send(ws, { t: 'chat_rejected', code: result.code });
+      return;
+    }
+
+    if (msg.t === 'resign') {
+      if (!requireRoom(ws)) return;
+      const result = manager.resign(ws.room, ws.token);
+      if (!result.ok) send(ws, { t: 'resign_failed', code: result.code });
+      return;
+    }
+
     if (msg.t === 'rematch') {
-      if (!ws.room) { send(ws, { t: 'error', code: 'not_in_room' }); return; }
+      if (!requireRoom(ws)) return;
       const result = manager.rematch(ws.room, ws.token, msg.action);
       if (!result.ok) send(ws, { t: 'rematch_failed', code: result.code });
       return;

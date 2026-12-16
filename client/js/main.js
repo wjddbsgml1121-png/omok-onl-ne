@@ -1,4 +1,4 @@
-/* 오목당 — 앱 시작 · 화면 전환 · 서버 메시지 연결 */
+/* 오목당 v2 — 앱 시작 · 화면 전환 · 서버 메시지 연결 */
 
 import { Net } from './net.js';
 import { Lobby } from './lobby.js';
@@ -11,7 +11,7 @@ const ROOM_COUNT = CFG.ROOM_COUNT || 3;
 
 const net = new Net();
 let currentRoom = null;
-let myColor = null;
+let myColor = null;     // 'black' | 'white' | 'spectator'
 let pendingRoom = null;
 
 const lobby = new Lobby({
@@ -83,7 +83,7 @@ net.on('hello', (msg) => {
 });
 
 net.on('open', () => {
-  // 다시 연결됐을 때: 방에 들어와 있었다면 그 자리로 돌아간다.
+  // 다시 연결됐을 때: 방에 들어와 있었다면 그 자리(관전 포함)로 돌아간다.
   if (currentRoom) {
     net.send({ t: 'join', room: currentRoom, token: net.token });
   } else if (pendingRoom) {
@@ -105,12 +105,18 @@ net.on('joined', (msg) => {
   setUrlRoom(msg.room);
   game.open(msg.room, msg.you);
   if (msg.resumed) toast(`${ROOM_NAME(msg.room)}로 돌아왔어요`, 1800);
+  else if (msg.spectator) toast(`${ROOM_NAME(msg.room)} · 관전으로 들어왔어요`, 2000);
 });
 
 net.on('state', (msg) => {
   if (msg.room !== currentRoom) return;
   if (msg.you) myColor = msg.you;
   game.applyState(msg);
+});
+
+net.on('chat', (msg) => {
+  if (msg.room !== currentRoom) return;
+  game.onChat(msg.message);
 });
 
 net.on('join_failed', (msg) => {
@@ -129,9 +135,10 @@ net.on('join_failed', (msg) => {
 
 net.on('notice', (msg) => {
   if (!myColor || msg.room !== currentRoom) return;
-  const other = myColor === 'black' ? 'white' : 'black';
+  const seat = (myColor === 'black' || myColor === 'white') ? myColor : null;
+  const other = seat === 'black' ? 'white' : seat === 'white' ? 'black' : null;
   const payload = msg.payload || {};
-  const fromOther = payload.color === other;
+  const fromOther = seat ? payload.color === other : true;
 
   switch (msg.kind) {
     case 'joined':
@@ -139,25 +146,52 @@ net.on('notice', (msg) => {
       break;
     case 'left':
     case 'expired':
-      if (fromOther) toast('상대가 나갔어요 · 새 상대를 기다릴게요', 3200);
+      if (fromOther && seat) toast('상대가 나갔어요 · 새 상대를 기다릴게요', 3200);
       break;
     case 'disconnected':
-      if (fromOther) toast('상대 연결이 끊겼어요 · 잠시 기다려 볼게요', 3200);
+      if (fromOther && seat) toast('상대 연결이 끊겼어요 · 잠시 기다려 볼게요', 3200);
       break;
     case 'reconnected':
-      if (fromOther) toast('상대가 다시 들어왔어요', 2000);
+      if (fromOther && seat) toast('상대가 다시 들어왔어요', 2000);
       break;
     case 'rematch_request':
-      if (fromOther) toast('상대가 새 대국을 요청했어요', 2600);
+      if (fromOther && seat) toast('상대가 새 대국을 요청했어요', 2600);
       break;
     case 'rematch_declined':
-      if (fromOther) toast('상대가 새 대국 요청을 거절했어요', 2400);
+      if (fromOther && seat) toast('상대가 새 대국 요청을 거절했어요', 2400);
       break;
     case 'rematch_started':
-      toast(`새 대국을 시작해요 · ${COLOR_NAME[msg.payload && msg.payload.color === myColor ? other : myColor]} 선공`, 2200);
+      if (seat) {
+        toast(`새 대국을 시작해요 · ${COLOR_NAME[payload.color === seat ? other : seat]} 선공`, 2200);
+      } else {
+        toast('새 대국을 시작해요', 1800);
+      }
       break;
     case 'turn_timeout':
-      toast(payload.nextTurn === myColor ? '상대 시간 초과! 내 차례예요' : '9초가 지나 차례가 넘어갔어요', 2400);
+      if (!seat) toast('9초가 지나 차례가 넘어갔어요', 1800);
+      else toast(payload.nextTurn === seat ? '상대 시간 초과! 내 차례예요' : '9초가 지나 차례가 넘어갔어요', 2200);
+      break;
+    case 'undo_request':
+      if (seat && payload.color !== seat) toast('상대가 무르기를 요청했어요', 1800);
+      break;
+    case 'undo_response':
+      if (seat && payload.color === seat) {
+        if (payload.accept) toast('무르기를 수락했어요', 1800);
+        else toast('무르기 요청이 거절됐어요', 2000);
+      }
+      break;
+    case 'undo_cancelled':
+      if (seat && payload.color !== seat) toast('상대가 무르기 요청을 취소했어요', 1600);
+      break;
+    case 'resigned':
+      if (seat) toast(payload.color === seat ? '기권했어요' : '상대가 기권했어요', 2200);
+      else toast('기권으로 대국이 끝났어요', 2000);
+      break;
+    case 'room_closed':
+      if (msg.room === currentRoom) {
+        leaveRoom();
+        toast('대국방이 닫혔어요', 1800);
+      }
       break;
     case 'taken_over':
       toast('다른 탭에서 접속했어요', 3000);
@@ -170,6 +204,18 @@ net.on('notice', (msg) => {
 net.on('move_rejected', (msg) => {
   if (msg.code === 'not_your_turn') toast('상대 차례예요', 1600);
   else if (msg.code === 'not_playing') toast('아직 대국 중이 아니에요', 1800);
+  else if (msg.code === 'undo_pending') toast('무르기 요청을 처리하는 중이에요', 1800);
+});
+
+net.on('undo_rejected', (msg) => {
+  if (msg.code === 'nothing_to_undo') toast('아직 무를 수 없어요', 1800);
+  else if (msg.code === 'undo_pending') toast('상대의 무르기 요청에 먼저 답해 주세요', 1800);
+  else if (msg.code === 'no_request') toast('요청이 이미 정리됐어요', 1800);
+  else if (msg.code === 'not_playing') toast('대국 중일 때만 무를 수 있어요', 1800);
+});
+
+net.on('resign_failed', (msg) => {
+  if (msg.code === 'not_playing') toast('지금은 기권할 수 없어요', 1800);
 });
 
 net.on('error', (msg) => {
@@ -186,10 +232,7 @@ net.on('close', () => {
 
 /* ── 시작 ─────────────────────────────────────────────────────── */
 pendingRoom = roomFromUrl();
-if (pendingRoom) {
-  // 주소에 방 번호가 있으면 로비는 잠깐만 보이고 곧장 입장한다.
-  lobby.setConn('connecting');
-}
+if (pendingRoom) lobby.setConn('connecting');
 net.connect();
 
 document.addEventListener('visibilitychange', () => {

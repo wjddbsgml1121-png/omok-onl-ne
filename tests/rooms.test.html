@@ -106,8 +106,10 @@
     eq('두 번째 입장은 백', c.color, 'white');
     eq('두 명이면 대국 중', manager.summary(1).status, 'playing');
     const d = manager.join(1, 'D');
-    eq('세 번째 입장은 거절', d.ok, false);
-    eq('거절 사유 full', d.code, 'full');
+    eq('세 번째 입장은 관전', d.color, 'spectator');
+    eq('관전 플래그', d.spectator, true);
+    eq('관전자 you 표시', manager.stateFor(manager.getRoom(1), 'D').you, 'spectator');
+    eq('관전자는 착수 불가', manager.move(1, 'D', 7, 7).code, 'not_in_room');
     const other = manager.join(2, 'B');
     eq('다른 방은 따로 흑', other.color, 'black');
     eq('1번 방은 그대로 2명', manager.summary(1).count, 2);
@@ -222,6 +224,54 @@
     eq('마지막 수 기록', st.lastMove.x, 7);
     eq('마지막 수 색', st.lastMove.c, 'white');
     eq('돌 개수', st.stones.length, 2);
+  }
+
+  /* ── v2: 방 이름 · 관전 · 무르기 · 채팅 · 기권 ───────────── */
+  {
+    const { manager } = makeManager();
+    eq('방 이름 노을', manager.summary(1).name, '노을');
+    eq('방 이름 달빛', manager.summary(2).name, '달빛');
+    eq('방 이름 새벽', manager.summary(3).name, '새벽');
+    eq('기본 차례 시계 9초', manager.stateFor(manager.getRoom(1), null).turnTimeoutMs, 9000);
+
+    manager.join(1, 'A');
+    manager.join(1, 'B');
+    manager.move(1, 'A', 7, 7);
+    manager.move(1, 'B', 7, 8);
+
+    // 무르기: 흑 차례에 흑이 요청 → 2개
+    const u1 = manager.requestUndo(1, 'A');
+    eq('무르기 요청 접수', u1.ok, true);
+    eq('되돌릴 돌 2개', u1.pop, 2);
+    eq('상대에게 요청 표시', manager.stateFor(manager.getRoom(1), 'B').undoRequest.by, 'black');
+    eq('협의 중 착수 불가', manager.move(1, 'A', 2, 2).code, 'undo_pending');
+    manager.respondUndo(1, 'B', true);
+    let st = manager.stateFor(manager.getRoom(1), 'A');
+    eq('무르기 수락 후 돌 0개', st.stones.length, 0);
+    eq('무르기 수락 후 흑 차례', st.turn, 'black');
+    eq('무르기 수락 후 요청 정리', st.undoRequest, null);
+
+    // 채팅
+    const c1 = manager.chat(1, 'A', '  좋은 수!  ');
+    eq('채팅 공백 정리', c1.message.text, '좋은 수!');
+    eq('채팅 이름', c1.message.name, '노을');
+    eq('채팅 120자 상한', manager.chat(1, 'A', '가'.repeat(200)).message.text.length, 120);
+    eq('빈 채팅 거절', manager.chat(1, 'A', '   ').code, 'empty');
+    manager.join(1, 'S');
+    eq('관전자 채팅 가능', manager.chat(1, 'S', '멋져요').message.name, '관전자');
+
+    // 기권
+    manager.join(2, 'P');
+    manager.join(2, 'Q');
+    manager.move(2, 'P', 7, 7);
+    const r = manager.resign(2, 'Q');
+    eq('기권 성공', r.ok, true);
+    const st2 = manager.stateFor(manager.getRoom(2), 'P');
+    eq('기권 승자 = 흑', st2.winner, 'black');
+    eq('기권 종료 상태', st2.status, 'finished');
+    eq('기권 종료 사유', st2.finishReason, 'resign');
+    eq('관전자는 기권 불가', manager.resign(1, 'S').code, 'not_in_room');
+    eq('관전자는 무르기 불가', manager.requestUndo(1, 'S').code, 'not_in_room');
   }
 
   const out = document.getElementById('out');
